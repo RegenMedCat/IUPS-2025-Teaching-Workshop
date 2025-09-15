@@ -1,0 +1,789 @@
+---
+title: "R we nearly there yet?"
+author: "Dr C. Cunningham & Dr O.G. Steele"
+output: 
+  html_document:
+    toc: true
+    toc_float:
+      collapsed: true
+      smooth_scroll: true
+date: "2025-09-15"
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+
+# Set a CRAN mirror
+options(repos = c(CRAN = "https://cloud.r-project.org"))
+
+# check if packages installed, and install if necessary
+if (!require("ggplot2", character.only = TRUE)) {
+  install.packages("ggplot2")
+  library("ggplot2", character.only = TRUE)
+}
+if (!require("tidyverse", character.only = TRUE)) {
+  install.packages("tidyverse")
+  library("tidyverse", character.only = TRUE)
+}
+if (!require("rmarkdown", character.only = TRUE)) {
+  install.packages("rmarkdown")
+  library("rmarkdown", character.only = TRUE)
+}
+if (!require("knitr", character.only = TRUE)) {
+  install.packages("knitr")
+  library("knitr", character.only = TRUE)
+}
+
+
+```
+
+# Welcome
+
+Welcome to the companion document for the 'R we nearly there yet?' workshop presented at the IUPS 2025 Teaching Workshop in Germany (15th October 2025). This document is intended to be used as a refresher for when you revisit this material in future, and will mostly focus on the code used in the workshop rather than the background information. The slides should still be available on the workshop github.
+
+Any problems or questions with the document, please don't hesitate to reach out to either Dr Oli Steele ([O.Steele\@bsms.ac.uk](mailto:O.Steele@bsms.ac.uk){.email}) or Dr Catriona Cunningham ([Catriona.Cunningham\@abdn.ac.uk](mailto:Catriona.Cunningham@abdn.ac.uk){.email}).
+
+# Section 1: Getting Data into R
+
+## Creating data in R
+
+We are able to create data in R ourselves by assigning values to variables with the `<-` operator. For example:
+
+```{r operators}
+# placing a hashtag makes text comments, instead of code
+
+x <- 1 # here we've assigned a numerical value 1 to X
+
+maple <- "the best dog" # here we've assigned the text about maple being the best dog, to the variable 'maple'
+```
+
+We can then reference these variables to see the value, and use the `class()` function to observe the types of data contained in them.
+
+```{r referencing variables}
+x
+class(x)
+```
+
+## Importing pre-made data
+
+Next, we may want to import pre made data, and there are several options for this. The one we'll use in this workshop is `read.csv()`, and this can be used with a filename or a url as below:
+
+```{r import wormdat1}
+# import the wormdat dataset
+wormdat <- read.csv("https://tinyurl.com/IUPS2025")
+
+# calling this variable will display the data, however this is often unweildy if the dataset is large
+wormdat
+
+# instead we can use the head() function to view the first chunk of the data
+head(wormdat)
+
+# if however we wanted to see the first n rows, we could include this as an argument in the function
+head(wormdat, n = 10)
+
+```
+
+## Getting help
+
+To get help, we can simply type the `?` before the function name into the console, ie `?head`, and the help panel (bottom right usually) will display the documentation for that function. This is always a great place to start as it can show the arguments a given function accepts. If you then need further help, forums such as [StackOverflow](https://stackoverflow.com/questions) are very useful - but try a google first, as there's a good chance someone has asked your question already.
+
+## Installing packages
+
+To perform advanced actions on our data, need more functions than included in the base R programming language - this is where packages comes in. Packages are bundles of useful functions developed by the R community. Installing a package can be done with the `install.packages()` command as below: 
+
+```{r installingPackages}
+# remember to install packages, ensure you spell the name correctly (it's also case sensitive) and have the package name in quotation marks. 
+install.packages("tidyverse")
+```
+# Section 2: Describing that data
+
+## Selecting bits of data
+
+Part of the `tidyverse` is a package called `dplyr` that is near-essential for easy data manipulation and cleaning (think data pliers when you read `dplyr`). 
+
+A function contained in the `dplyr` package is the `select()` function, which allows users to select parts of their data that is interesting or relevant to them. 
+
+Another interesting package is the `magrittr` package, which introduces pipes (denoted by the code `%>%`. Pipes move the output of one line of code into the next without requiring the creation of new variables. Essentially, single variables can be created from very complex arguments. 
+
+We will first create a data frame (think of these as 2D tables that can store any type of data ... including other data frames) from the `wormdat` that will allow us to calculate velocity. 
+
+```{r datamanip1}
+# first lets do this without piping
+vdat <- wormdat
+vdat <- select(vdat,Nerve, Temperature, Distance1, Distance2, Latency1, Latency2)
+
+# if we wanted to do this with piping, we can drop wormdat from the select function as shown below and replace it with a `.`, although this isn't essential and works without
+vdat <- wormdat %>%
+  select(Nerve, Temperature, Distance1, Distance2, Latency1, Latency2) #Alternatively, select(-Colour, -Horoscope))
+
+# to translate this into english, "wormdat was piped into the select function where only several collumns were interesting, and the output of this was assigned to the variable vdat
+
+
+```
+## Modifying data
+
+We now have a cleaned dataset, but we can take this a step further and manipulate the data within the dataframe. It is possible to perform math on these collumns, and indeed to create new collumns from this. The `mutate()` function enables precisely this functionality.
+
+In the example of the worm conduction velocity data, we can now ask the students to calculate conduction velocity as below;
+
+```{r conductionVelocity}
+# let's use the mutate function, but add it onto the end of our already piped vdat from above
+
+vdat <- wormdat %>%
+  select(Nerve, Temperature, Distance1, Distance2, Latency1, Latency2) %>%
+  mutate(Velocity = (Distance2 - Distance1)/(Latency2 - Latency1))
+
+# now, the utility of the pipe function is a little more obvious as there's more steps below. To do this without piping we'd need more lines as below 
+
+
+vdat <- wormdat
+vdat <- select(vdat, Nerve, Temperature, Distance1, Distance2, Latency1, Latency2)
+vdat <- mutate(vdat, Velocity = (Distance2 - Distance1) / (Latency2 - Latency1))
+
+# code starts to become error probe when written over multiple lines like this
+```
+
+## Summarising data
+
+Another great function in `dlpyr` are the `summarise()` and `group_by()` functions which allow you to group your data by their contents and summarise the data, applying specific functions to the data as you go. 
+
+For the worm data, that we now have the velocities calculated we would be most interested in seeing the conduction velocity for each nerve at each temperature - these are our groups (nerve, temperature) and when looking at the data we'd best like to see the N, the mean and the SD (these are our summarise arguments).
+```{r summarise}
+# let's create the my_sum dataset as the output of the vdat grouped by nerve and temperature, and summarised by mean, sd and n 
+my_sum <- vdat %>%
+  group_by(Nerve,Temperature) %>%
+  summarise(Mean = mean(Velocity),
+            SD = sd(Velocity),
+            N = n())
+
+# if we then want to see the output of this in our console, we can use the `print()` function
+print(my_sum)
+```
+## Tabulating the data
+
+Up until now we've simply let the data come out as it does, thankfully the package `kableExtra` allows us to create beautiful and customisable tables in R. In this package, the `kbl()` function creates the table, and the `kable_styling()` adds the customisation onto this table.
+
+Let's put the newly summarised worm data into a more pleasing looking table.
+
+```{r kabletables}
+# let's first intall the kableExtra package
+install.packages("kableExtra")
+# remembering to load the package
+library(kableExtra)
+# now we can create our new table
+my_sum %>%
+  kbl() %>%
+  kable_styling()
+# this works, but we can do so much better by making this look a little smarter by switching the styling function and the font
+my_sum %>%
+  kbl(caption = "What a beautiful table", digits = 2) %>%
+  kable_classic("striped", html_font = "Cambria") %>%
+  footnote(general = "With a footnote too?!")
+
+```
+
+# Section 3: Grammar of Graphics, ggplot2()
+
+Base R has the ability to plot data using the `plot()` function, however this is relatively limited. The overwhelming majority of people who do data visualisation in R will use the functionality of `ggplot2()`. ggplot works by setting up the axis then adding layers (called geoms, such as lines and points) allowing us to create complex plots relatively easily. 
+
+## Defining the aesthetics and geoms
+To plot the worm data we've been working through, we would logically plot the conduction velocity as a function of temperature; 
+
+```{r basicPlot}
+# Using the ggplot function we need to define our aesthetics for the dataset we're using
+ggplot(my_sum, aes(x = Temperature, y = Mean)) + 
+  # we can then add a geom to this data, for example a line
+  geom_line()
+
+```
+  
+  Now, whilst this hasn't explicitly produced errors, this obviously isn't what we wanted. Looking back at the code we established the overall aesthetics correctly, however we haven't managed to group the data by the type of nerve we're recording from. An easy way to group things is by colour;
+
+```{r basicPlot2}
+# to define the grouping you want your data to conform to, include this in your aesthetic
+ggplot(my_sum, aes(x = Temperature, y = Mean, colour = Nerve)) + 
+  # now when you call the geom, it will refer to the grouping defined above
+  geom_line()
+
+# we can even layer over multiple geoms to create more complex plots
+ggplot(my_sum, aes(x = Temperature, y = Mean, colour = Nerve)) + 
+  geom_line() + 
+  geom_point()
+```
+
+## Tidying up plots (and adding some style)
+
+We are used to students not correctly labelling axis, but perhaps not used to our programmes forgetting to do this. This is all easily correctable within R. To add axis labels, we use the arguements `ylab()` and `xlab()` for the respective axis. 
+
+```{r tidyplot1}
+ggplot(my_sum, aes(x = Temperature, y = Mean, colour = Nerve)) + 
+  geom_line() + 
+  geom_point() +
+  ylab("Conduction Velocity (m/s)") +  #Adding axis labels
+  xlab("Temperature (Celsius)")
+```
+
+We can then go a little further and add some error bars using the `geom_errorbar()` function;
+```{r tidyplot2}
+ggplot(my_sum, aes(x = Temperature, y = Mean, colour = Nerve)) + 
+  geom_line() + 
+  geom_point() +
+  ylab("Conduction Velocity (m/s)") +  #Adding axis labels
+  xlab("Temperature (Celsius)") +
+  geom_errorbar(aes(ymin = Mean - SD, ymax = Mean + SD, width = 1))  #Adding error bars
+```
+  
+  We can then add pre made themes to the plot (there's a lot, so look around and find ones you like the look of!) and change the colours if blue and pink offend you! 
+
+```{r tidyplot3}
+ggplot(my_sum, aes(x = Temperature, y = Mean, colour = Nerve)) + 
+  geom_line() + 
+  geom_point() +
+  ylab("Conduction Velocity (m/s)") +  #Adding axis labels
+  xlab("Temperature (Celsius)") +
+  geom_errorbar(aes(ymin = Mean - SD, ymax = Mean + SD, width = 1)) +  #Adding error bars
+  theme_classic((base_size = 16)) +  #Removing ugly grey background
+  scale_colour_manual(values = c("#1C4392", "#FAAF43"))  #Adding custom colours
+```
+  
+  Why not change the scale of the axis and the size of the lines and points (or literally anything else you can think of at this point!)
+
+```{r tidyplot4}
+ggplot(my_sum, aes(x = Temperature, y = Mean, colour = Nerve)) + 
+  geom_line(lwd = 1) +   #Increasing line thickness
+  geom_point(size = 2) +  #Increasing point size
+  geom_errorbar(aes(ymin = Mean - SD, ymax = Mean + SD, width = 1)) +  #Adding error bars
+  scale_y_continuous(limits = c(0, 30), breaks=seq(0, 30, 2)) +  #Customising axes
+  scale_x_continuous(breaks = seq(0, 30, 5)) +
+  ylab("Conduction Velocity (m/s)") +  #Adding axis labels
+  xlab("Temperature (Celsius)") +
+  geom_errorbar(aes(ymin = Mean - SD, ymax = Mean + SD, width = 1)) +  #Adding error bars
+  theme_classic((base_size = 16)) +  #Removing ugly grey background
+  scale_colour_manual(values = c("#1C4392", "#FAAF43"))  #Adding custom colours
+```
+  
+  We can even add on other geoms from different datasets (as long as the type of data makes sense with the axis etc) for ultimately customisable graphics. To do this, we need to refer to the data you're now referring to when plotting a geom.
+
+
+```{r tidyplot5}
+ggplot(my_sum, aes(x = Temperature, y = Mean, colour = Nerve)) + 
+  geom_line(lwd = 1) +   #Increasing line thickness
+  geom_point(size = 2) +  #Increasing point size
+  geom_errorbar(aes(ymin = Mean - SD, ymax = Mean + SD, width = 1)) +  #Adding error bars
+  scale_y_continuous(limits = c(0, 30), breaks=seq(0, 30, 2)) +  #Customising axes
+  scale_x_continuous(breaks = seq(0, 30, 5)) +
+  ylab("Conduction Velocity (m/s)") +  #Adding axis labels
+  xlab("Temperature (Celsius)") +
+  geom_errorbar(aes(ymin = Mean - SD, ymax = Mean + SD, width = 1)) +  #Adding error bars
+  theme_classic((base_size = 16)) +  #Removing ugly grey background
+  scale_colour_manual(values = c("#1C4392", "#FAAF43")) + #Adding custom colours
+  geom_point(alpha = 0.5,
+             aes(x = Temperature, 
+                 y = Velocity, 
+                 colour = Nerve), vdat)
+```   
+
+## Advanced plotting
+
+```{r setup2, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+library(tidyverse)
+if (!require("gapminder")) install.packages('gapminder')
+if (!require("ggrepel")) install.packages('ggrepel')
+if (!require("gcookbook")) install.packages('gcookbook')
+```
+
+### Section outline
+
+In this section we will cover some more fiddly and advanced points in ggplot that will enable you to do as you please and plot data to your hearts content ... 
+
+
+### Factoring 
+
+A nice exemplary plot could be this plot;
+
+```{r scatterPlotting, message = FALSE, warning = FALSE}
+# load in the dataset
+teeth <- ToothGrowth
+
+# plot the data as a scatter plot
+scatterPlot <- teeth %>%
+  ggplot(data = ., aes(x = dose, y = len, color = supp)) +
+  geom_jitter(width = 0.1) + geom_smooth() + 
+  ylab("Length (mm)") + xlab("Dosage (mg/day)") + 
+  labs(title = "Hamster tooth growth", 
+       subtitle = "Hamsters were supplemented with different doses of either orange jucice (OJ, red) \n or vitamin C (VC, blue) and their tooth length measured each day",
+       color = "Supplement") + 
+  theme_classic()
+scatterPlot
+```
+
+However if we wanted to change the plot to a box plot we might run into a problem where the boxplot function tries to group the data presumably by the average dosage which makes almost no sense ... 
+
+```{r boxPlotting, message = FALSE, warning = FALSE}
+# plot the data as a scatter plot
+boxPlot <- teeth %>%
+  ggplot(data = ., aes(x = dose, y = len, color = supp)) +
+  geom_boxplot() + 
+  ylab("Length (mm)") + xlab("Dosage (mg/day)") + 
+  labs(title = "Hamster tooth growth",
+       subtitle = "Hamsters were supplemented with different doses of either orange jucice (OJ, red) \n or vitamin C (VC, blue) and their tooth length measured each day", 
+       color = "Supplement") + 
+  theme_classic()
+boxPlot
+```
+In order to correct this error, we need to actually assign the variable stored in the `tooth` dataframe under the variable `dose` to a factor. Currently, this is stored as a `numeric` datatype which we can see if we print the below command. The `class()` function can be useful to understand the data types present. 
+
+```
+class(teeth$dose)
+# [1] "numeric"
+```
+
+For a box plot to successfully work, it needs factors. This also intrinsically makes sense as the data we're plotting (dose) isn't really a continuous variable so we should not treat is as such. To make this change, we can run the `as.factor` code to change this value to no longer be continious, but categorical instead.
+
+
+```{r boxPlottingCorrected, message = FALSE, warning = FALSE}
+# assign the data to be a factor
+teeth$dose <- as.factor(teeth$dose)
+# plot the data as a scatter plot
+boxPlot <- teeth %>%
+  ggplot(data = ., aes(x = dose, y = len, color = supp)) +
+  geom_boxplot() + 
+  ylab("Length (mm)") + xlab("Dosage (mg/day)") + 
+  labs(title = "Hamster tooth growth",
+       subtitle = "Hamsters were supplemented with different doses of either orange jucice (OJ, red) \n or vitamin C (VC, blue) and their tooth length measured each day", 
+       color = "Supplement") + 
+  theme_classic()
+boxPlot
+
+# some plots will also have a `fill` argument and an 'alpha' we can assign to change the colour too! 
+boxPlot <- teeth %>%
+  ggplot(data = ., aes(x = dose, y = len, fill = supp)) +
+  geom_boxplot(alpha = 0.5) + 
+  ylab("Length (mm)") + xlab("Dosage (mg/day)") + 
+  labs(title = "Hamster tooth growth",
+       subtitle = "Hamsters were supplemented with different doses of either orange jucice (OJ, red) \n or vitamin C (VC, blue) and their tooth length measured each day", 
+       fill = "Supplement") + 
+  theme_classic()
+boxPlot
+```
+
+
+We can then muck about with different geoms (geometric objects) to define a different type of graph that displays different information ... 
+
+``` {r violinPlot, message = FALSE, warning = FALSE}
+# now plot as a violin plot
+violinPlot <- teeth %>%
+  ggplot(data = ., aes(x = dose, y = len, fill = supp)) +
+  geom_violin(alpha = 0.5) + 
+  ylab("Length (mm)") + xlab("Dosage (mg/day)") + 
+  labs(title = "Hamster tooth growth",
+       subtitle = "Hamsters were supplemented with different doses of either orange jucice (OJ, red) \n or vitamin C (VC, blue) and their tooth length measured each day", 
+       fill = "Supplement") + 
+  theme_classic()
+violinPlot
+```
+
+### Layering
+
+Now these plots are quite nice, but what if we want to display some extra information on them? The grammar of graphics is thankfully related to a layering structuring. So if i wanted to then plot another layer over the top, that's no problem. In fact, we've already visited this concept when we added a smoothed line to some of our data ...
+
+``` {r violinPlot2, message = FALSE, warning = FALSE}
+# now plot as a violin plot
+violinPlot <- teeth %>%
+  ggplot(data = ., aes(x = dose, y = len, fill = supp)) +
+  geom_violin() + 
+  geom_point() + # we've added here a layer of jittered points over the top
+  ylab("Length (mm)") + xlab("Dosage (mg/day)") + 
+  labs(title = "Hamster tooth growth",
+       subtitle = "Hamsters were supplemented with different doses of either orange jucice (OJ, red) \n or vitamin C (VC, blue) and their tooth length measured each day", 
+       fill = "Supplement") + 
+  theme_classic()
+violinPlot
+```
+
+This is obciously almost entirely pointless here as we now can't see where the points relate to, plus the points don't actually have a `fill` argument, so just appear black here ... 
+
+We can get around this in two ways:   
+1) use `position = position_dodge(val)` and change the `val` argument to move the dots along their x axis  
+2) as the dots are however not jittered, we could also `alpha` them to show density   
+
+``` {r violinPlot3, message = FALSE, warning = FALSE}
+# now plot as a violin plot
+violinPlot <- teeth %>%
+  ggplot(data = ., aes(x = dose, y = len, fill = supp)) +
+  geom_violin() + 
+  geom_point(position = position_dodge(0.9), alpha = 0.5) + # we've added here a layer of jittered points over the top
+  ylab("Length (mm)") + xlab("Dosage (mg/day)") + 
+  labs(title = "Hamster tooth growth",
+       subtitle = "Hamsters were supplemented with different doses of either orange jucice (OJ, red) \n or vitamin C (VC, blue) and their tooth length measured each day", 
+       fill = "Supplement") + 
+  theme_classic()
+violinPlot
+```
+
+But what if we **REALLY** wanted to add some jitter to these points? (I don't blame you, jitter rocks!) we can us a slightly different positioning argument called `position_jitterdodge()` in place of the `position_dodge` argument we used earlier that has the below syntax;  
+
+```
+position_jitterdodge(
+  jitter.width = 0,
+  jitter.height = 0,
+  dodge.width = 0
+)
+```
+
+``` {r violinPlot4, message = FALSE, warning = FALSE}
+# now plot as a violin plot
+violinPlot <- teeth %>%
+  ggplot(data = ., aes(x = dose, y = len, fill = supp)) +
+  geom_violin() + 
+  geom_point(position = position_jitterdodge(jitter.width = 0.1,
+                                             jitter.height = 0,
+                                             dodge.width = 0.9), 
+             alpha = 0.5) + 
+  ylab("Length (mm)") + xlab("Dosage (mg/day)") + 
+  labs(title = "Hamster tooth growth",
+       subtitle = "Hamsters were supplemented with different doses of either orange jucice (OJ, red) \n or vitamin C (VC, blue) and their tooth length measured each day", 
+       fill = "Supplement") + 
+  theme_classic()
+violinPlot
+```
+
+
+Say we then really want to push the boat out (*don't do this*) and plot another meaningless layer over the top (*don't ever do this*) and then really show off about the layering ability in ggplot (*why?!*) we can just keep going 
+
+``` {r badPlot4, message = FALSE, warning = FALSE}
+# now plot as a violin plot
+violinPlot <- teeth %>%
+  ggplot(data = ., aes(x = dose, y = len, fill = supp)) +
+  geom_violin() + 
+  geom_point(position = position_jitterdodge(jitter.width = 0.1,
+                                             jitter.height = 0,
+                                             dodge.width = 0.9), 
+             alpha = 0.5) + 
+  geom_boxplot(position = position_dodge(2.5)) +
+  ylab("Length (mm)") + xlab("Dosage (mg/day)") + 
+  labs(title = "Hamster tooth growth",
+       subtitle = "Hamsters were supplemented with different doses of either orange jucice (OJ, red) \n or vitamin C (VC, blue) and their tooth length measured each day", 
+       fill = "Supplement") + 
+  theme_classic()
+violinPlot
+```
+
+I will not mark kindly if I see graphs looking like this ... 
+
+### Complex plots
+
+Using some of the data in the `gapminder` package, we'll try some slightly different plots .. 
+
+```{r}
+# using some of the data contained in gapminder, we'll plot some interest
+library(gapminder)
+gapdata <- gapminder %>% 
+  filter(year=="2007") %>% 
+  select(-year)
+
+# Basic scatterplot
+ggplot(data = gapdata, aes(x = gdpPercap,
+                           y = lifeExp,
+                           size = pop, 
+                           color = continent)) +
+    geom_point(alpha=0.7) +
+  theme_bw()
+
+``` 
+
+Notice in the above plot, we've also used the `size` argument to determine how big the points will be in the `geom_point()` geometric object. We are therefore able to display the data on the x and y axes, but also the grouping variables of continent and population. 
+
+It's entirely possible to highlight single points, and one way to do it is by "mutating" the data. Essentially adding an extra collumn that has some form of logic applied to it.  
+
+``` {r}
+# Basic scatterplot with only one highlighted
+gapdata %>%
+  mutate(isSouthAfrica = ifelse(country=="South Africa", "yes", "no")) %>%
+  ggplot( aes(x=gdpPercap, y=lifeExp, size = pop, color = isSouthAfrica)) +
+    geom_point(alpha=0.7) +
+    scale_color_manual(values=c("grey", "red")) +
+    theme(legend.position="none") + theme_bw()
+
+```  
+
+We can also annotate points as shown in the graph below, using functions from an accessory package called `ggrepel`.  
+
+``` {r}
+# ggrepel
+library(ggrepel)
+
+# prepare data
+tmp <- gapdata %>%
+  mutate( annotation = ifelse(gdpPercap > 5000 & lifeExp < 60, "yes", "no"))
+
+# plot
+tmp %>%
+  ggplot( aes(x=gdpPercap, y=lifeExp, size = pop, color = continent)) +
+    geom_point(alpha=0.7) +
+    theme(legend.position="none") +
+    geom_text_repel(data=tmp %>% filter(annotation=="yes"), aes(label=country), size=4 ) +
+  theme_bw()
+
+```
+
+Shown in this next graph we then have an interesting way of loading data - not necessarily from a file saved directly, but from a url of the saved file online. This is fine, and can save space on the machine but is a little risky if the online file goes or the connection goes down when writing!  
+
+The plot we're trying to show however demonstrates how we can do a couple more interesting things too ...   
+
+- **annotating** our figures with helpful comments  
+- **annotating** our figures with helpful drawings  
+- altering the **y axis size** 
+- adding a **reference line** on our plot  
+
+
+``` {r}
+# Load dataset from github
+data <- read.table("https://raw.githubusercontent.com/holtzy/data_to_viz/master/Example_dataset/3_TwoNumOrdered.csv", header=T)
+data$date <- as.Date(data$date)
+
+# plot
+data %>%
+  ggplot( aes(x=date, y=value)) +
+    geom_line(color="#69b3a2") + 
+  geom_hline(yintercept=5000, color="orange", size=.5) +
+  ylim(0,22500) +
+  annotate(geom="text", x=as.Date("2017-01-01"), y=20089, 
+             label="Bitcoin price reached 20k $\nat the end of 2017") +
+    annotate(geom="point", x=as.Date("2017-12-17"), y=20089, size=10, shape=21, fill="transparent") +
+  theme_bw()
+```
+
+
+### Coloring in!
+
+Colours can be one of three types;  
+- plain names, ie 'red', 'steelblue', 'black'  
+- [rgb(a)] values, ie [0,0,0,1]
+- hex codes, ie #C0C0C0
+
+We can assign both `fill` and `color` arguments to certain plots, as shown below. If you're not grouping the data by color/fill then you can simply assign the color/fill at the time you add the geom
+
+```{r}
+# Load dataset from github
+data <- read.table("https://raw.githubusercontent.com/holtzy/data_to_viz/master/Example_dataset/1_OneNum.csv", header=TRUE)
+
+# Make the histogram
+data %>%
+  filter( price<300 ) %>%
+  ggplot( aes(x=price)) +
+    geom_histogram(fill="steelblue", color = "white") +
+    ggtitle("Night price distribution of Airbnb appartements") +
+    theme_dark()
+```
+
+We can assign colours to groups, then manually specify the colours to as below:  
+
+```{r}
+ggplot(iris, aes(x=Sepal.Length, y=Petal.Length, color=Species)) +
+  geom_point() +
+  scale_color_manual( values=c("blue","black","red")) + theme_light()
+```
+  
+It's generally a bad idea to do this though, as data might be hard to differentiate, not be appropriate for colourblind people or just generally look hideous. R has built in pallettes to combat this! 
+
+```{r}
+ ggplot(iris, aes(x=Sepal.Length, y=Petal.Length, color=Species)) +
+  geom_point(size=4) +
+  scale_color_brewer(palette = "Set3") + theme_dark()
+
+```
+
+If however our data is on the continuous scale, a scale will be automatically plotted - thankfully, we can muck about with this too! 
+
+```{r}
+p <- ggplot(iris, aes(x=Sepal.Length, y=Petal.Length, color=Sepal.Length)) +
+  geom_point() 
+
+p
+# and with a strange pallette
+p + scale_color_distiller(palette = "RdPu")
+
+p + scale_colour_gradient(low = "black", high = "white")
+
+p + scale_colour_gradientn(colours = c("black", "red", "orange", "white"))
+
+# A gradient with a white midpoint
+p +
+  scale_colour_gradient2(
+    low = "red",
+    mid = "green",
+    high = "red",
+    midpoint = 6.3
+  )
+
+# Create the base plot
+library(gcookbook)
+hw_plot <- ggplot(heightweight, aes(x = ageYear, y = heightIn, colour = weightLb)) +
+  geom_point(size = 3)
+
+hw_plot
+
+# A gradient with a white midpoint
+library(scales)
+hw_plot +
+  scale_colour_gradient2(
+    low = muted("red"),
+    mid = "white",
+    high = muted("blue"),
+    midpoint = 110
+  )
+```
+
+Now what about colouring individual bars different colours? 
+
+```{r}
+ggplot(data = mtcars, aes(x = gear, y = mpg)) + 
+  geom_bar(position = "dodge", stat = "summary", fun.y = "mean", fill = 'steelblue')
+
+# https://r-charts.com/color-palette-generator/
+bob <- colorRampPalette(c("#959595", "#ba4b4b", "#df0000"))
+
+ggplot(data = mtcars, aes(x = gear, y = mpg)) + 
+  geom_bar(position = "dodge", stat = "summary", fun.y = "mean", fill = bob(3))
+```
+
+
+### Error bars
+
+I've included this here, as it commonly comes up that people want to plot error bars on bar charts. Now there's a time and a place for these, sure, but generally we can show the same information and more in more appealing and less cluttered ways as we've seen previously  
+
+
+```{r}
+data <- data.frame(
+  name = c("R", "Python", "MATLAB"),
+  enjoyment = c(10, 1, 2),
+  upper = c(12, 1.5, 3),
+  lower = c(8, 0.5, 1)
+)
+
+ggplot(data, aes(x = name, y = enjoyment)) + 
+  geom_bar(stat = "identity") +
+  geom_errorbar(aes(ymin = lower, ymax = upper), width = 0.2)
+
+```
+
+To illustrate how pointless a bar graph is in this instance, here's the exact same data plotted with points instead of bars. Same information, less matter on the graph!  
+
+``` {r}
+ggplot(data, aes(x = name, y = enjoyment, color = name)) + 
+  geom_point() +
+  geom_errorbar(aes(ymin = lower, ymax = upper), width = 0.2)
+```
+
+# Section 4: Basic inferential statistics
+
+R is ultimately a statistical programming language at it's core, and the ability to perform complex statistical tests in R is what distinguishes the language from others. Further, the ability to customise the statistical test dependent on the types of data, variables and assumptions is as limitlessly customisable as the graphical representation capabilities. 
+
+Now, thankfully this is not a stats workshop - this is simply a playing with R workshop, so the tests here don't necessarily make statistical sense, but are just to illustrate the ease of performing the tests. 
+
+## Comparing two groups
+
+Students may ask the question, which nerve is faster? This, at it's core is, is comparing two groups so a t.test may be where they first look. You'll notice R spits out quite a lot of data that is useful, including the relevent test statistics.
+
+```{r basicstats}
+# to perform a t-test on two groups we use the t.test() function
+t.test(Velocity ~ Nerve, vdat)
+```
+
+## Comparing multiple groups
+
+But if students then wanted to compare multiple variables, ie realising that temperature may make a difference in the worm situation, we can then perform ANOVAs etc in a very similar format.
+
+```{r basicstats2}
+# to perform a one way ANOVA with repeated measures we can do this in the following format
+##Running one-way ANOVA 
+model <- lm(Velocity ~ Nerve * Temperature, vdat)
+
+# note we assigned the output here as we can then use this to look at summaries of the model and even test assumptions too.
+summary(model)
+
+# we can then plot the residuals, qqplot etc to see if the data fits several assumptions. There are functions and tests that can assign pvals to the assumption tests also, but we won't cover them here.  
+plot(model)
+
+# AGAIN, DISCLAIMER: The stats above are pretty rubbish, and need correction for repeat measures etc, but are purely to illustrate that doing the stats itself isn't that complicated. 
+```
+
+
+# Section 5: Narrative Writing in RMarkdown
+
+In essence, anything not in the code chunks will be printed as plain text. But there are several important things to remember when it comes to writing out text. This document should outline a lot of those here ...  
+
+**IMPORTANT:** Always include two spaces at the end of each paragraph for it to go on a new line.   
+
+## Sections
+
+When writing a document, clearly marking out sections is really helpful. We can do this with the `#` symbol. If you then want a subsection, add more hashtags for a deeper layer of subsectioning.
+
+```
+# Section
+## Subsection
+### Sub-subsection
+#### Sub-sub-section
+
+You get the point ... 
+```
+
+## Text formatting
+
+We can write in **bold** and *italic* with asterisks ...
+
+``` 
+**bold**  
+*italics*
+```
+
+## Lists  
+
+We can write out lists in multiple ways. `-` at the start of each line will create standard bullet point list, with `+` creating sub-points. 
+
+``` 
+- point 1
+- point 2
+  + sub point 1
+  + sub point 2
+```  
+  
+Lists can also be ordered though with numbers  
+
+```
+1. Item 1
+2. Item 2
+3. Item 3
+    + Item 3a
+    + Item 3b
+```
+
+## Hyperlinks
+
+We can also add hyperlinks to our text in the following format `[text](link)`   
+```
+This is a link to the [BSMS Homepage](https://www.bsms.ac.uk/index.aspx)
+  
+```
+
+This is a link to the [BSMS Homepage](https://www.bsms.ac.uk/index.aspx)  
+
+## Code Chunks
+
+Writing actual code should always be done inside code chunks that should start with three small dashes, the language, and the name of the code chunk (you will see this in all later sections). Next we then have the chunk options  
+
+When writing in code chunks, put `#` before text you want to not be evaluated, and to be a comment to yourself and your marker (me!), this will really help me and you in the long run.  
+
+- `include = FALSE` prevents code and results from appearing in the finished file. R Markdown still runs the code in the chunk, and the results can be used by other chunks.    
+- `echo = FALSE` prevents code, but not the results from appearing in the finished file. This is a useful way to embed figures.    
+- `message = FALSE` prevents messages that are generated by code from appearing in the finished file.    
+- `warning = FALSE` prevents warnings that are generated by code from appearing in the finished.    
+
+**Note:** Never name your chunks with the same name, otherwise this will prevent kniting your document   
+
+## Visual Editor
+
+This all made a lot easier with the visual editor that i'd reccomend you use, and it allows referencing to be built in when you have Zotero installed. Let me know if you have any problems with that. 
+
